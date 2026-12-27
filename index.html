@@ -358,6 +358,7 @@
     <nav id="topbar" aria-label="Secciones del archivo">
       <div id="tabs-scroll" role="tablist">
         <button type="button" class="tab-btn active" data-tab="tree" role="tab" aria-selected="true">Árbol</button>
+        <button type="button" class="tab-btn" data-tab="partner" role="tab" aria-selected="false">Pareja</button>
         <button type="button" class="tab-btn" data-tab="atlas" role="tab" aria-selected="false">Orígenes</button>
         <button type="button" class="tab-btn" data-tab="poster" role="tab" aria-selected="false">Lámina</button>
         <button type="button" class="tab-btn" data-tab="parallel" role="tab" aria-selected="false">Paralelo</button>
@@ -372,6 +373,7 @@
 
     <div id="content-area">
       <iframe id="frame-tree" class="pane" title="Árbol interactivo"></iframe>
+      <iframe id="frame-partner" class="pane hidden" title="Segundo árbol familiar"></iframe>
       <iframe id="frame-atlas" class="pane hidden" title="Atlas de orígenes"></iframe>
       <div id="pane-poster" class="pane hidden">
         <div class="poster-actions">
@@ -398,6 +400,7 @@
       const VAULT_FILES = {
         meta: 'vault/meta.enc',
         tree: 'vault/tree.enc',
+        partner: 'vault/partner.enc',
         atlas: 'vault/atlas.enc',
         poster: 'vault/poster.enc',
         parallel: 'vault/parallel.enc',
@@ -422,6 +425,7 @@
       const tabBtns = Array.from(document.querySelectorAll('.tab-btn'));
       const panes = {
         tree: document.getElementById('frame-tree'),
+        partner: document.getElementById('frame-partner'),
         atlas: document.getElementById('frame-atlas'),
         poster: document.getElementById('pane-poster'),
         parallel: document.getElementById('frame-parallel'),
@@ -493,6 +497,7 @@
         if (loadedTabs.has(tab)) return;
         const labels = {
           tree: 'Descifrando árbol completo…',
+          partner: 'Descifrando segundo árbol…',
           atlas: 'Descifrando atlas de orígenes…',
           poster: 'Descifrando lámina de orígenes…',
           parallel: 'Descifrando comparativa paralela…',
@@ -547,6 +552,13 @@
           const meta = JSON.parse(new TextDecoder('utf-8').decode(metaPlain));
           if (!meta || !meta.ok) throw new Error('Canary inválido');
 
+          if (meta.tabLabels && typeof meta.tabLabels === 'object') {
+            tabBtns.forEach((b) => {
+              const lbl = meta.tabLabels[b.dataset.tab];
+              if (lbl) b.textContent = lbl;
+            });
+          }
+
           activePassphrase = passphrase;
           if (persist) {
             try { localStorage.setItem(STORAGE_KEY, passphrase); } catch {}
@@ -575,8 +587,11 @@
         loadedTabs.clear();
         try { localStorage.removeItem(STORAGE_KEY); } catch {}
         panes.tree.removeAttribute('srcdoc');
+        panes.partner.removeAttribute('srcdoc');
         panes.atlas.removeAttribute('srcdoc');
         panes.parallel.removeAttribute('srcdoc');
+        const pBtn = tabBtns.find((b) => b.dataset.tab === 'partner');
+        if (pBtn) pBtn.textContent = 'Pareja';
         posterImg.removeAttribute('src');
         posterDl.setAttribute('href', '#');
         if (posterUrl) {
