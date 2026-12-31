@@ -72,7 +72,7 @@
       margin: 0 0 22px;
       font-size: 13.5px;
       line-height: 1.45;
-      color: #6B6257;
+      color: #575046;
     }
     .field-wrap {
       position: relative;
@@ -223,7 +223,7 @@
       flex: 0 0 auto;
       font-size: 10.5px;
       font-weight: 600;
-      color: #6B6257;
+      color: #575046;
       background: #F3ECE0;
       border: 1px solid #E2D9C8;
       border-radius: 999px;
@@ -238,7 +238,7 @@
       flex: 0 0 auto;
       border: 1px solid #DFD6C7;
       background: #FFFDF9;
-      color: #6B6257;
+      color: #575046;
       width: 32px;
       height: 32px;
       padding: 0;
@@ -294,7 +294,7 @@
     }
     .poster-hint {
       font-size: 12px;
-      color: #6B6257;
+      color: #575046;
     }
     #poster-img {
       display: block;
@@ -341,7 +341,7 @@
         </svg>
       </div>
       <h1 class="lock-title">Archivo Familiar Privado</h1>
-      <p class="lock-sub">Contenido cifrado localmente en tu navegador (AES-256). Nadie puede leer datos ni fotos sin tu clave.</p>
+      <p class="lock-sub">Cifrado en cliente AES-256-GCM con PBKDF2-HMAC-SHA256 (310.000 iteraciones, sal de 128 bits e IV único por archivo). Los ficheros cifrados son públicos en GitHub Pages: la seguridad depende de mantener la clave en privado.</p>
 
       <form id="unlock-form" autocomplete="off">
         <div class="field-wrap">
@@ -373,13 +373,13 @@
   <section id="app-shell" class="hidden" aria-label="Visor del archivo familiar">
     <nav id="topbar" aria-label="Secciones del archivo">
       <div id="tabs-scroll" role="tablist">
-        <button type="button" class="tab-btn active" data-tab="tree" role="tab" aria-selected="true">Árbol</button>
+        <button type="button" class="tab-btn active" data-tab="tree" role="tab" aria-selected="true">Principal</button>
         <button type="button" class="tab-btn" data-tab="partner" role="tab" aria-selected="false">Pareja</button>
         <button type="button" class="tab-btn" data-tab="atlas" role="tab" aria-selected="false">Orígenes</button>
         <button type="button" class="tab-btn" data-tab="poster" role="tab" aria-selected="false">Lámina</button>
         <button type="button" class="tab-btn" data-tab="parallel" role="tab" aria-selected="false">Paralelo</button>
       </div>
-      <span id="version-pill" title="Versión publicada del archivo">v2.3 · 31 dic</span>
+      <span id="version-pill" title="Versión publicada del archivo">v2.4 · 31 dic</span>
       <button type="button" id="lock-btn" aria-label="Bloquear archivo" title="Bloquear archivo">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="4" y="11" width="16" height="10" rx="2.5"></rect>
@@ -395,9 +395,9 @@
       <div id="pane-poster" class="pane hidden">
         <div class="poster-actions">
           <a id="poster-dl" class="dl-btn" download="lamina-origenes.png" href="#">Descargar lámina PNG</a>
-          <span class="poster-hint">Lámina artística de orígenes · Vélez–Cáceres (1540–2026) · Pellizca para ampliar</span>
+          <span class="poster-hint">Lámina artística de orígenes (1540–2026) · Pellizca para ampliar</span>
         </div>
-        <img id="poster-img" alt="Lámina artística de orígenes Vélez–Cáceres">
+        <img id="poster-img" alt="Lámina artística de orígenes familiares">
       </div>
       <iframe id="frame-parallel" class="pane hidden" title="Comparativa paralela"></iframe>
 
@@ -413,7 +413,7 @@
       'use strict';
 
       const ITERATIONS = 310000;
-      const BUILD_ID = '20261231-v23';
+      const BUILD_ID = '20261231-v24';
       const STORAGE_KEY = 'afv_saved_key_v1';
       const VAULT_FILES = {
         meta: 'vault/meta.enc?v=' + BUILD_ID,
@@ -543,9 +543,10 @@
         }
       }
 
-      async function switchTab(rawTab) {
+      async function switchTab(rawTab, resetInner) {
         const tab = TAB_ALIASES[rawTab] || rawTab;
         if (!ALLOWED_TABS.has(tab)) return;
+        const wasLoaded = loadedTabs.has(tab);
         tabBtns.forEach((b) => {
           const active = b.dataset.tab === tab;
           b.classList.toggle('active', active);
@@ -556,6 +557,10 @@
         });
         try {
           await ensureTabLoaded(tab);
+          if (wasLoaded && (tab === 'tree' || tab === 'partner') && resetInner !== false) {
+            const win = panes[tab]?.contentWindow;
+            if (win) win.postMessage({ type: 'afv-inner-tab', tab: 'tree' }, '*');
+          }
         } catch (err) {
           setContentLoading(false);
           lockNow('No se pudo descifrar esa sección. Vuelve a introducir la clave.');
@@ -616,6 +621,8 @@
         panes.partner.removeAttribute('srcdoc');
         panes.atlas.removeAttribute('srcdoc');
         panes.parallel.removeAttribute('srcdoc');
+        const tBtn = tabBtns.find((b) => b.dataset.tab === 'tree');
+        if (tBtn) tBtn.textContent = 'Principal';
         const pBtn = tabBtns.find((b) => b.dataset.tab === 'partner');
         if (pBtn) pBtn.textContent = 'Pareja';
         posterImg.removeAttribute('src');
