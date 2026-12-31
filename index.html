@@ -379,8 +379,8 @@
         <button type="button" class="tab-btn" data-tab="poster" role="tab" aria-selected="false">Lámina</button>
         <button type="button" class="tab-btn" data-tab="parallel" role="tab" aria-selected="false">Paralelo</button>
       </div>
-      <span id="version-pill" title="Versión publicada del archivo">v2.4 · 31 dic</span>
-      <button type="button" id="lock-btn" aria-label="Bloquear archivo" title="Bloquear archivo">
+      <span id="version-pill" title="Versión publicada del archivo">v3.0 · 31 dic</span>
+      <button type="button" id="lock-btn" aria-label="Bloquear archivo" title="Bloquear ahora (auto-bloqueo tras 15 min de inactividad)">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="4" y="11" width="16" height="10" rx="2.5"></rect>
           <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
@@ -413,7 +413,7 @@
       'use strict';
 
       const ITERATIONS = 310000;
-      const BUILD_ID = '20261231-v241';
+      const BUILD_ID = '20261231-v30';
       const STORAGE_KEY = 'afv_saved_key_v1';
       const VAULT_FILES = {
         meta: 'vault/meta.enc?v=' + BUILD_ID,
@@ -452,8 +452,11 @@
         parallel: document.getElementById('frame-parallel'),
       };
 
+      const AUTO_LOCK_MS = 15 * 60 * 1000;
+      let lastActivityAt = Date.now();
       let activePassphrase = null;
       const loadedTabs = new Set();
+      function markActivity() { lastActivityAt = Date.now(); }
       let posterUrl = null;
       const rawCache = new Map();
 
@@ -591,6 +594,7 @@
           }
 
           activePassphrase = passphrase;
+          markActivity();
           if (persist) {
             try { localStorage.setItem(STORAGE_KEY, passphrase); } catch {}
           } else {
@@ -660,10 +664,24 @@
       });
 
       window.addEventListener('message', (e) => {
-        if (!activePassphrase || !e || !e.data || e.data.type !== 'afv-switch-tab') return;
+        if (!activePassphrase || !e || !e.data) return;
+        if (e.data.type === 'afv-activity') { markActivity(); return; }
+        if (e.data.type !== 'afv-switch-tab') return;
+        markActivity();
         const target = TAB_ALIASES[e.data.tab] || e.data.tab;
         if (ALLOWED_TABS.has(target)) switchTab(target);
       });
+
+      ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach((ev) => {
+        window.addEventListener(ev, () => { if (activePassphrase) markActivity(); }, { passive: true });
+      });
+      function checkAutoLock() {
+        if (activePassphrase && Date.now() - lastActivityAt >= AUTO_LOCK_MS) {
+          lockNow('Bloqueado automáticamente tras 15 minutos de inactividad.');
+        }
+      }
+      setInterval(checkAutoLock, 30000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) checkAutoLock(); });
 
       lockBtn.addEventListener('click', () => lockNow());
 
