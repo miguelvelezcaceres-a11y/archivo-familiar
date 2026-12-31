@@ -219,6 +219,21 @@
       border-color: #5C4B36;
       color: #FFFFFF;
     }
+    #version-pill {
+      flex: 0 0 auto;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #6B6257;
+      background: #F3ECE0;
+      border: 1px solid #E2D9C8;
+      border-radius: 999px;
+      padding: 4px 8px;
+      white-space: nowrap;
+      letter-spacing: 0.01em;
+    }
+    @media (max-width: 440px) {
+      #version-pill { display: none; }
+    }
     #lock-btn {
       flex: 0 0 auto;
       border: 1px solid #DFD6C7;
@@ -348,7 +363,8 @@
       </form>
 
       <div class="lock-foot">
-        En iPhone: pulsa <strong>Compartir → Añadir a pantalla de inicio</strong> en Safari para usarlo como una app.
+        <strong>Android (Chrome):</strong> menú <strong>⋮ → Añadir a pantalla de inicio</strong>.<br>
+        <strong>iPhone (Safari):</strong> <strong>Compartir → Añadir a pantalla de inicio</strong>.
       </div>
     </div>
   </section>
@@ -363,6 +379,7 @@
         <button type="button" class="tab-btn" data-tab="poster" role="tab" aria-selected="false">Lámina</button>
         <button type="button" class="tab-btn" data-tab="parallel" role="tab" aria-selected="false">Paralelo</button>
       </div>
+      <span id="version-pill" title="Versión publicada del archivo">v2.3 · 31 dic</span>
       <button type="button" id="lock-btn" aria-label="Bloquear archivo" title="Bloquear archivo">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect x="4" y="11" width="16" height="10" rx="2.5"></rect>
@@ -378,9 +395,9 @@
       <div id="pane-poster" class="pane hidden">
         <div class="poster-actions">
           <a id="poster-dl" class="dl-btn" download="lamina-origenes.png" href="#">Descargar lámina PNG</a>
-          <span class="poster-hint">Pellizca para ampliar</span>
+          <span class="poster-hint">Lámina artística de orígenes · Vélez–Cáceres (1540–2026) · Pellizca para ampliar</span>
         </div>
-        <img id="poster-img" alt="Lámina de orígenes">
+        <img id="poster-img" alt="Lámina artística de orígenes Vélez–Cáceres">
       </div>
       <iframe id="frame-parallel" class="pane hidden" title="Comparativa paralela"></iframe>
 
@@ -396,15 +413,18 @@
       'use strict';
 
       const ITERATIONS = 310000;
+      const BUILD_ID = '20261231-v23';
       const STORAGE_KEY = 'afv_saved_key_v1';
       const VAULT_FILES = {
-        meta: 'vault/meta.enc',
-        tree: 'vault/tree.enc',
-        partner: 'vault/partner.enc',
-        atlas: 'vault/atlas.enc',
-        poster: 'vault/poster.enc',
-        parallel: 'vault/parallel.enc',
+        meta: 'vault/meta.enc?v=' + BUILD_ID,
+        tree: 'vault/tree.enc?v=' + BUILD_ID,
+        partner: 'vault/partner.enc?v=' + BUILD_ID,
+        atlas: 'vault/atlas.enc?v=' + BUILD_ID,
+        poster: 'vault/poster.enc?v=' + BUILD_ID,
+        parallel: 'vault/parallel.enc?v=' + BUILD_ID,
       };
+      const ALLOWED_TABS = new Set(['tree', 'partner', 'atlas', 'poster', 'parallel']);
+      const TAB_ALIASES = { origins: 'atlas', silvia: 'partner' };
 
       const lockScreen = document.getElementById('lock-screen');
       const appShell = document.getElementById('app-shell');
@@ -417,6 +437,7 @@
       const unlockLabel = document.getElementById('unlock-label');
       const errorMsg = document.getElementById('error-msg');
       const lockBtn = document.getElementById('lock-btn');
+      const versionPill = document.getElementById('version-pill');
       const loadingOverlay = document.getElementById('loading-overlay');
       const loadingText = document.getElementById('loading-text');
       const posterImg = document.getElementById('poster-img');
@@ -522,7 +543,9 @@
         }
       }
 
-      async function switchTab(tab) {
+      async function switchTab(rawTab) {
+        const tab = TAB_ALIASES[rawTab] || rawTab;
+        if (!ALLOWED_TABS.has(tab)) return;
         tabBtns.forEach((b) => {
           const active = b.dataset.tab === tab;
           b.classList.toggle('active', active);
@@ -557,6 +580,9 @@
               const lbl = meta.tabLabels[b.dataset.tab];
               if (lbl) b.textContent = lbl;
             });
+          }
+          if (versionPill && (meta.version || meta.updatedAt)) {
+            versionPill.textContent = [meta.version, meta.updatedAt].filter(Boolean).join(' · ');
           }
 
           activePassphrase = passphrase;
@@ -624,6 +650,12 @@
 
       tabBtns.forEach((b) => {
         b.addEventListener('click', () => switchTab(b.dataset.tab));
+      });
+
+      window.addEventListener('message', (e) => {
+        if (!activePassphrase || !e || !e.data || e.data.type !== 'afv-switch-tab') return;
+        const target = TAB_ALIASES[e.data.tab] || e.data.tab;
+        if (ALLOWED_TABS.has(target)) switchTab(target);
       });
 
       lockBtn.addEventListener('click', () => lockNow());
